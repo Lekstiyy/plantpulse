@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: plantpulse
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: plantpulse-db
+          property: connectionString
+      - key: APP_AUTH_USER
+        sync: false
+      - key: APP_AUTH_PASS
+        sync: false
+
+databases:
+  - name: plantpulse-db
+    plan: free

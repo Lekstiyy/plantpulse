@@ -8,8 +8,10 @@ from pathlib import Path
 
 import httpx
 import psycopg
+from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")
 PYTHON = sys.executable
 PORT = 8011
 BASE_URL = f"http://127.0.0.1:{PORT}"
@@ -70,7 +72,9 @@ def main() -> int:
     ro_dsn = env.get("MCP_DATABASE_URL")
     if not ro_dsn:
         ro_user = env.get("POSTGRES_RO_USER", "plantpulse_ro")
-        ro_pass = env.get("POSTGRES_RO_PASSWORD", "plantpulse_ro_local_dev")
+        ro_pass = env.get("POSTGRES_RO_PASSWORD", "")
+        if not ro_pass:
+            raise RuntimeError("Set MCP_DATABASE_URL or POSTGRES_RO_PASSWORD in .env before running")
         db_port = env.get("POSTGRES_PORT", "5433")
         db_name = env.get("POSTGRES_DB", "plantpulse")
         ro_dsn = f"postgresql://{ro_user}:{ro_pass}@localhost:{db_port}/{db_name}"
