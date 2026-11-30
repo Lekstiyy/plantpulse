@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: plantpulse-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-plantpulse}
+      POSTGRES_USER: ${POSTGRES_USER:-plantpulse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-plantpulse_local_dev}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - plantpulse_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-plantpulse} -d ${POSTGRES_DB:-plantpulse}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  plantpulse_pgdata:

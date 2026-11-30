@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "plantpulse-db-readonly": {
+      "command": "python",
+      "args": ["scripts/pg_readonly_mcp.py"],
+      "env": {
+        "MCP_DATABASE_URL": "postgresql://plantpulse_ro:CHANGE_ME_RO_PASSWORD@localhost:5433/plantpulse"
+      }
+    }
+  }
+}
