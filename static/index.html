@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PlantPulse — Студия ухода за растениями</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="bg-orb orb-1" aria-hidden="true"></div>
+  <div class="bg-orb orb-2" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none">
+          <path d="M16 28V14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M16 18C10 18 6 13.5 6 7C12.5 7 16 11 16 18Z" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="2"/>
+          <path d="M16 14C16 8 20.5 4 26 4C26 10.5 22 14 16 14Z" fill="currentColor" fill-opacity="0.55" stroke="currentColor" stroke-width="2"/>
+        </svg>
+      </div>
+      <div>
+        <h1>PlantPulse</h1>
+        <p class="subtitle">Интерактивный дневник ухода за растениями</p>
+      </div>
+      <span id="dbStatusBadge" class="status-pill" title="Состояние API и БД">
+        <span class="dot"></span> Проверка...
+      </span>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="seedDemoBtn" class="btn btn-ghost" title="Добавить 6 примеров растений">
+        🌱 Демо-теплица
+      </button>
+      <button id="advisorOpenBtn" class="btn btn-ghost" title="Рассчитать режим полива">
+        🧭 Калькулятор ухода
+      </button>
+      <button id="waterOverdueBtn" class="btn btn-amber hidden" title="Полить все просроченные и сегодняшние">
+        💧 Полить просроченные (<span id="overdueBtnCount">0</span>)
+      </button>
+      <button id="exportBtn" class="btn btn-ghost" title="Экспорт коллекции в JSON">
+        ⬇ Экспорт
+      </button>
+      <label class="btn btn-ghost file-btn" title="Импорт коллекции из JSON">
+        ⬆ Импорт
+        <input id="importFileInput" type="file" accept="application/json,.json" hidden />
+      </label>
+      <button id="themeToggleBtn" class="btn btn-icon" title="Переключить тему" aria-label="Переключить тему">
+        ☀
+      </button>
+      <button id="addPlantBtn" class="btn btn-primary" title="Добавить растение (клавиша N)">
+        + Добавить растение
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI & Analytics Section -->
+    <section class="dashboard-grid" aria-label="Сводка и аналитика">
+      <div class="kpi-grid">
+        <article class="kpi-card glass">
+          <span class="kpi-label">Всего растений</span>
+          <strong id="kpiTotal" class="kpi-value">0</strong>
+          <span id="kpiFavorites" class="kpi-meta">★ 0 в избранном</span>
+        </article>
+        <article class="kpi-card glass kpi-alert">
+          <span class="kpi-label">Требуют полива</span>
+          <strong id="kpiNeedWater" class="kpi-value">0</strong>
+          <span id="kpiOverdueMeta" class="kpi-meta">0 просрочено · 0 сегодня</span>
+        </article>
+        <article class="kpi-card glass">
+          <span class="kpi-label">Средняя влажность</span>
+          <div class="moisture-ring-row">
+            <strong id="kpiMoisture" class="kpi-value">0%</strong>
+            <svg class="mini-ring" viewBox="0 0 40 40">
+              <circle class="ring-bg" cx="20" cy="20" r="16" />
+              <circle id="kpiMoistureRing" class="ring-fg" cx="20" cy="20" r="16" />
+            </svg>
+          </div>
+          <span class="kpi-meta">Оптимум: 45–75%</span>
+        </article>
+        <article class="kpi-card glass">
+          <span class="kpi-label">Событий ухода</span>
+          <strong id="kpiLogs" class="kpi-value">0</strong>
+          <span class="kpi-meta">Поливы, подкормки, заметки</span>
+        </article>
+      </div>
+
+      <div class="analytics-row">
+        <article class="panel glass forecast-panel">
+          <div class="panel-header">
+            <h2>📅 Прогноз поливов на 7 дней</h2>
+            <span class="hint">Нажмите на день для подсветки</span>
+          </div>
+          <div id="forecastStrip" class="forecast-strip"></div>
+        </article>
+
+        <article class="panel glass charts-panel">
+          <div class="panel-header">
+            <h2>📊 Комнаты и состояние</h2>
+          </div>
+          <div class="charts-body">
+            <div id="healthChartContainer" class="donut-wrap"></div>
+            <div id="roomBarsContainer" class="room-bars"></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Filters & View Switcher -->
+    <section class="toolbar glass" aria-label="Фильтры и режимы отображения">
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true">🔍</span>
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="Поиск по названию, виду, комнате или заметке... (нажмите /)"
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="filter-controls">
+        <select id="urgencyFilter" aria-label="Фильтр по срочности полива">
+          <option value="">Любой полив</option>
+          <option value="overdue">Просрочено</option>
+          <option value="due_today">Полить сегодня</option>
+          <option value="upcoming">Скоро (1–2 дн.)</option>
+          <option value="hydrated">Увлажнено</option>
+        </select>
+
+        <select id="sunlightFilter" aria-label="Фильтр по освещению">
+          <option value="">Любой свет</option>
+          <option value="bright_direct">Яркое солнце</option>
+          <option value="bright_indirect">Рассеянный свет</option>
+          <option value="medium">Полутень</option>
+          <option value="low_light">Тень</option>
+        </select>
+
+        <select id="healthFilter" aria-label="Фильтр по состоянию">
+          <option value="">Любое состояние</option>
+          <option value="thriving">Отличное</option>
+          <option value="good">Хорошее</option>
+          <option value="needs_attention">Требует внимания</option>
+          <option value="critical">Критическое</option>
+        </select>
+
+        <select id="sortSelect" aria-label="Сортировка">
+          <option value="due_asc">Сначала срочные</option>
+          <option value="name_asc">По названию (А–Я)</option>
+          <option value="moisture_asc">Сначала сухие</option>
+          <option value="updated_desc">Недавно обновлённые</option>
+        </select>
+
+        <button id="favOnlyBtn" class="btn btn-chip" aria-pressed="false" title="Только избранные">
+          ★ Избранное
+        </button>
+      </div>
+
+      <div class="toolbar-bottom">
+        <div id="roomChips" class="room-chips" role="tablist" aria-label="Фильтр по комнатам"></div>
+        <div class="view-switcher" role="group" aria-label="Режим отображения">
+          <button class="view-btn active" data-view="grid">Карточки</button>
+          <button class="view-btn" data-view="kanban">Канбан по комнатам</button>
+          <button class="view-btn" data-view="table">Таблица</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Plants Area -->
+    <section id="plantsContainer" class="plants-section" aria-live="polite"></section>
+  </main>
+
+  <!-- Create / Edit Plant Modal -->
+  <div id="plantModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="plantModalTitle">
+    <div class="modal-card glass">
+      <div class="modal-header">
+        <h2 id="plantModalTitle">Новое растение</h2>
+        <button class="btn btn-icon close-modal" data-close="plantModal" aria-label="Закрыть">✕</button>
+      </div>
+      <form id="plantForm" class="form-grid">
+        <input type="hidden" id="plantIdInput" />
+        <label>
+          Название *
+          <input id="nameInput" type="text" required maxlength="120" placeholder="Например, Монстера Альба" />
+        </label>
+        <label>
+          Вид / сорт
+          <input id="speciesInput" type="text" maxlength="120" placeholder="Monstera deliciosa" />
+        </label>
+        <label>
+          Комната *
+          <input id="roomInput" type="text" required maxlength="60" list="roomSuggestions" placeholder="Гостиная" />
+          <datalist id="roomSuggestions">
+            <option value="Гостиная"></option>
+            <option value="Спальня"></option>
+            <option value="Кухня"></option>
+            <option value="Кабинет"></option>
+            <option value="Балкон"></option>
+          </datalist>
+        </label>
+        <label>
+          Освещённость
+          <select id="sunlightInput">
+            <option value="bright_direct">Яркое солнце</option>
+            <option value="bright_indirect" selected>Рассеянный свет</option>
+            <option value="medium">Полутень</option>
+            <option value="low_light">Тень</option>
+          </select>
+        </label>
+        <label>
+          Интервал полива (дней) *
+          <input id="intervalInput" type="number" min="1" max="365" value="7" required />
+        </label>
+        <label>
+          Текущая влажность (<span id="moistureInputValue">65</span>%)
+          <input id="moistureInput" type="range" min="0" max="100" value="65" />
+        </label>
+        <label>
+          Состояние здоровья
+          <select id="healthInput">
+            <option value="thriving">Отличное</option>
+            <option value="good" selected>Хорошее</option>
+            <option value="needs_attention">Требует внимания</option>
+            <option value="critical">Критическое</option>
+          </select>
+        </label>
+        <label>
+          Цветовая метка
+          <select id="colorTagInput">
+            <option value="emerald">Изумрудная</option>
+            <option value="teal">Бирюзовая</option>
+            <option value="amber">Янтарная</option>
+            <option value="rose">Коралловая</option>
+            <option value="violet">Лавандовая</option>
+          </select>
+        </label>
+        <label class="full-span">
+          Заметки по уходу
+          <textarea id="notesInput" rows="3" maxlength="2000" placeholder="Грунт, подкормки, особенности пересадки..."></textarea>
+        </label>
+        <label class="checkbox-row full-span">
+          <input id="favoriteInput" type="checkbox" />
+          <span>Добавить в избранное</span>
+        </label>
+        <div id="formError" class="form-error full-span hidden"></div>
+        <div class="modal-footer full-span">
+          <button type="button" class="btn btn-ghost" data-close="plantModal">Отмена</button>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Care Advisor Modal -->
+  <div id="advisorModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="advisorTitle">
+    <div class="modal-card glass">
+      <div class="modal-header">
+        <h2 id="advisorTitle">🧭 Калькулятор режима ухода</h2>
+        <button class="btn btn-icon close-modal" data-close="advisorModal" aria-label="Закрыть">✕</button>
+      </div>
+      <form id="advisorForm" class="form-grid">
+        <label>
+          Тип растения
+          <select id="advType">
+            <option value="tropical">Тропическое (монстера, фикус, калатея)</option>
+            <option value="succulent">Суккулент / кактус</option>
+            <option value="fern">Папоротник</option>
+            <option value="orchid">Орхидея</option>
+            <option value="herb">Пряные травы</option>
+          </select>
+        </label>
+        <label>
+          Освещённость места
+          <select id="advLight">
+            <option value="bright_direct">Яркое солнце</option>
+            <option value="bright_indirect" selected>Рассеянный свет</option>
+            <option value="medium">Полутень</option>
+            <option value="low_light">Тень</option>
+          </select>
+        </label>
+        <label>
+          Сезон
+          <select id="advSeason">
+            <option value="spring_summer">Весна / Лето</option>
+            <option value="autumn_winter">Осень / Зима</option>
+          </select>
+        </label>
+        <label>
+          Материал горшка
+          <select id="advPot">
+            <option value="ceramic">Глазурованная керамика</option>
+            <option value="terracotta">Терракота (глина)</option>
+            <option value="plastic">Пластик</option>
+          </select>
+        </label>
+        <div class="modal-footer full-span">
+          <button type="submit" class="btn btn-primary">Рассчитать рекомендации</button>
+        </div>
+      </form>
+      <div id="advisorResult" class="advisor-result hidden"></div>
+    </div>
+  </div>
+
+  <!-- Slide-over Plant Detail & Care Timeline Drawer -->
+  <aside id="detailDrawer" class="drawer hidden" aria-label="Карточка растения и журнал ухода">
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+    <div class="drawer-panel glass">
+      <div class="drawer-header">
+        <div>
+          <span id="drawerRoomBadge" class="badge"></span>
+          <h2 id="drawerTitle">Растение</h2>
+          <p id="drawerSpecies" class="subtitle"></p>
+        </div>
+        <button id="closeDrawerBtn" class="btn btn-icon" aria-label="Закрыть панель">✕</button>
+      </div>
+
+      <div id="drawerBody" class="drawer-body"></div>
+    </div>
+  </aside>
+
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <footer class="footer">
+    <span>Горячие клавиши: <kbd>N</kbd> новое растение · <kbd>/</kbd> поиск · <kbd>Esc</kbd> закрыть окно</span>
+    <span>PlantPulse · FastAPI + PostgreSQL</span>
+  </footer>
+
+  <script src="/static/app.js" type="module"></script>
+</body>
+</html>

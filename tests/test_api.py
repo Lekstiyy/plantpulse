@@ -193,7 +193,7 @@ def test_stats_advisor_export_import_and_seed(client: TestClient):
 
 def test_optional_basic_auth_protection(client: TestClient, monkeypatch):
     monkeypatch.setenv("APP_AUTH_USER", "curator")
-    monkeypatch.setenv("APP_AUTH_PASS", "secret123")
+    monkeypatch.setenv("APP_AUTH_PASS", "demo_pass_for_test")
     get_settings.cache_clear()
     try:
         # Health stays accessible
@@ -201,8 +201,34 @@ def test_optional_basic_auth_protection(client: TestClient, monkeypatch):
         # Protected route rejects missing auth
         assert client.get("/api/plants").status_code == 401
         # Valid basic auth passes
-        token = base64.b64encode(b"curator:secret123").decode("utf-8")
+        token = base64.b64encode(b"curator:demo_pass_for_test").decode("utf-8")
         res = client.get("/api/plants", headers={"Authorization": f"Basic {token}"})
         assert res.status_code == 200
     finally:
         get_settings.cache_clear()
+
+
+def test_frontend_static_assets_and_filters(client: TestClient):
+    # Index & static files served
+    index_res = client.get("/")
+    assert index_res.status_code == 200
+    assert "PlantPulse" in index_res.text
+
+    css_res = client.get("/static/styles.css")
+    assert css_res.status_code == 200
+
+    js_res = client.get("/static/app.js")
+    assert js_res.status_code == 200
+
+    # Filtering & sorting on seeded data
+    client.post("/api/demo/seed")
+    fav_res = client.get("/api/plants", params={"favorite": True, "sort": "name_asc"})
+    assert fav_res.status_code == 200
+    favs = fav_res.json()
+    assert len(favs) == 3
+    assert [p["name"] for p in favs] == sorted(p["name"] for p in favs)
+
+    room_res = client.get("/api/plants", params={"room": "Спальня"})
+    assert room_res.status_code == 200
+    assert all(p["room"] == "Спальня" for p in room_res.json())
+
