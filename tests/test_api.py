@@ -13,7 +13,11 @@ from app.main import app
 
 
 @pytest.fixture()
-def client():
+def client(monkeypatch):
+    monkeypatch.setenv("APP_AUTH_USER", "")
+    monkeypatch.setenv("APP_AUTH_PASS", "")
+    get_settings.cache_clear()
+
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -34,6 +38,7 @@ def client():
         yield test_client
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=engine)
+    get_settings.cache_clear()
 
 
 def test_health_endpoint(client: TestClient):
